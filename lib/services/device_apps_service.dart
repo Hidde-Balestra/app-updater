@@ -31,6 +31,15 @@ class DeviceAppsService {
     return info?.icon;
   }
 
+  /// Triggers the device's uninstall confirmation for [packageName] — a
+  /// no-op for a blank package name. The user still has to confirm in the
+  /// system dialog that opens; this only launches it.
+  Future<void> uninstallApp(String packageName) async {
+    final trimmed = packageName.trim();
+    if (trimmed.isEmpty) return;
+    await InstalledApps.uninstallApp(trimmed);
+  }
+
   /// Package names of every launchable, non-system app currently installed.
   /// Used to diff a before/after snapshot and spot the package that just
   /// got installed, since neither Android nor open_filex tells this app

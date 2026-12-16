@@ -334,9 +334,10 @@ class AppLibrary extends ChangeNotifier {
   /// Only runs when a package name is known — without one there's no
   /// reliable way to ask the device's package manager whether it's already
   /// installed, and installing blind risks prompting for an app the user
-  /// already has under a different source. Best-effort: a failure here (no
-  /// network, no release found, install cancelled) is swallowed so the app
-  /// stays tracked and the user can retry manually.
+  /// already has under a different source. If the install genuinely can't
+  /// happen (no release found, no network, a declined signing mismatch,
+  /// ...) the just-added entry is removed again instead of being left
+  /// behind as a tracked app that was never actually installed.
   Future<void> installIfMissingFromDevice(String id) async {
     final index = entries.indexWhere((e) => e.app.id == id);
     if (index == -1) return;
@@ -345,13 +346,37 @@ class AppLibrary extends ChangeNotifier {
     try {
       final installedVersion = await _deviceApps.installedVersion(packageName);
       if (installedVersion != null) return;
+      final current = entries.firstWhere((e) => e.app.id == id);
+      if (current.latestRelease == null) {
+        throw StateError('no release found to install');
+      }
       await downloadAndInstall(id);
     } catch (_) {
-      // Best-effort — leave it tracked so the user can retry manually.
+      await removeApp(id);
     }
   }
 
+  /// Untracks the app and, when it's actually installed on the device
+  /// (a package name is known and recorded as installed), also asks the
+  /// device's package manager to uninstall it — "remove" used to only ever
+  /// stop tracking it here, leaving the app itself untouched. The device's
+  /// own uninstall confirmation still has to be accepted by the user; this
+  /// only launches it, best-effort, and untracks either way.
   Future<void> removeApp(String id) async {
+    final index = entries.indexWhere((e) => e.app.id == id);
+    if (index != -1) {
+      final app = entries[index].app;
+      final packageName = app.packageName?.trim();
+      if (packageName != null &&
+          packageName.isNotEmpty &&
+          app.installedVersion != null) {
+        try {
+          await _deviceApps.uninstallApp(packageName);
+        } catch (_) {
+          // Best-effort — still untrack even if the device declined/failed.
+        }
+      }
+    }
     entries = entries.where((e) => e.app.id != id).toList();
     notifyListeners();
     await _persist();

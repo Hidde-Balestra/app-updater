@@ -126,6 +126,28 @@ void main() {
     },
   );
 
+  testWidgets('hides the download/install button once the app is up to '
+      'date', (tester) async {
+    final library = _githubLibrary();
+    await library.load(curatedAppsOverride: testCuratedApps);
+    final app = await library.addCustomApp(
+      name: 'MijnApp',
+      type: AppSourceType.github,
+      source: 'owner/repo',
+    );
+    // The mock always resolves to v2.0.0, so marking the same version
+    // installed and re-checking leaves the entry up to date.
+    await library.markInstalled(app.id, '2.0.0');
+    await library.checkOne(app.id);
+
+    await tester.pumpWidget(
+      _wrap(AppDetailScreen(library: library, appId: app.id)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Download & installeer APK'), findsNothing);
+  });
+
   testWidgets(
     'tapping "undo skip" on a skipped app restores the update-available '
     'state',

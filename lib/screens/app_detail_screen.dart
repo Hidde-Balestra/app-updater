@@ -292,7 +292,9 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                   ),
                 ),
               const SizedBox(height: 16),
-              if (release != null && isAccrescent) ...[
+              if (release != null &&
+                  isAccrescent &&
+                  entry.status != AppCheckStatus.upToDate) ...[
                 FilledButton.icon(
                   onPressed: () => _openSource(release.downloadUrl),
                   icon: const Icon(Icons.open_in_new),
@@ -305,7 +307,8 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-              ] else if (release != null)
+              ] else if (release != null &&
+                  entry.status != AppCheckStatus.upToDate)
                 FilledButton.icon(
                   onPressed: _isDownloading
                       ? null
